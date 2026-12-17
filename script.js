@@ -40,8 +40,12 @@ function type() {
     }
     setTimeout(type, delay);
 }
-typedEl.textContent = '';
-type();
+if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    typedEl.textContent = words[0];
+} else {
+    typedEl.textContent = '';
+    type();
+}
 
 // 3) Header style, back-to-top button
 const header = document.querySelector('header');
@@ -55,30 +59,32 @@ backTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smo
 
 // 4) Highlight the current section in the navigation
 const navLinks = nav.querySelectorAll('a');
-const sectionObserver = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-        if (entry.isIntersecting) {
-            navLinks.forEach(link => {
-                link.classList.toggle('active', link.getAttribute('href') === '#' + entry.target.id);
-            });
-        }
-    });
-}, { rootMargin: '-50% 0px -50% 0px' });
-document.querySelectorAll('section[id]').forEach(sec => sectionObserver.observe(sec));
+if ('IntersectionObserver' in window) {
+    const sectionObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                navLinks.forEach(link => {
+                    link.classList.toggle('active', link.getAttribute('href') === '#' + entry.target.id);
+                });
+            }
+        });
+    }, { rootMargin: '-50% 0px -50% 0px' });
+    document.querySelectorAll('section[id]').forEach(sec => sectionObserver.observe(sec));
 
-// 5) Reveal cards while scrolling
-const revealItems = document.querySelectorAll('.card, .project-card');
-revealItems.forEach(item => item.classList.add('reveal'));
+    // Reveal cards while scrolling, without hiding them when the API is unavailable.
+    const revealItems = document.querySelectorAll('.card, .project-card');
+    revealItems.forEach(item => item.classList.add('reveal'));
 
-const revealObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach(entry => {
-        if (entry.isIntersecting) {
-            entry.target.classList.add('visible');
-            observer.unobserve(entry.target);
-        }
-    });
-}, { threshold: 0.15 });
-revealItems.forEach(item => revealObserver.observe(item));
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { threshold: 0.15 });
+    revealItems.forEach(item => revealObserver.observe(item));
+}
 
 // 6) Project details popup
 const modal = document.getElementById('modal');
@@ -86,27 +92,34 @@ const modalImg = document.getElementById('modalImg');
 const modalTitle = document.getElementById('modalTitle');
 const modalDesc = document.getElementById('modalDesc');
 const modalTech = document.getElementById('modalTech');
+let modalTrigger = null;
 
-function openModal(card) {
+function openModal(card, trigger) {
     const img = card.querySelector('img');
     modalImg.src = img.src;
     modalImg.alt = img.alt;
     modalTitle.textContent = card.querySelector('.project-title span').textContent;
     modalDesc.textContent = card.dataset.desc;
     modalTech.textContent = card.dataset.tech;
+    modalTrigger = trigger;
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
+    document.getElementById('modalClose').focus();
 }
 
 function closeModal() {
+    if (!modal.classList.contains('open')) return;
     modal.classList.remove('open');
     modal.setAttribute('aria-hidden', 'true');
+    const trigger = modalTrigger;
+    modalTrigger = null;
+    if (trigger) trigger.focus();
 }
 
-document.querySelectorAll('.moreditals').forEach(link => {
+document.querySelectorAll('.more-details').forEach(link => {
     link.addEventListener('click', e => {
         e.preventDefault();
-        openModal(link.closest('.project-card'));
+        openModal(link.closest('.project-card'), link);
     });
 });
 document.getElementById('modalClose').addEventListener('click', closeModal);
@@ -119,8 +132,10 @@ const success = document.getElementById('formSuccess');
 const FORM_ENDPOINT = 'https://formspree.io/f/mpprjavw';   // paste your Formspree link here
 
 function setError(id, message) {
+    const input = document.getElementById(id);
+    input.setAttribute('aria-invalid', message !== '');
     document.getElementById(id + 'Error').textContent = message;
-    document.getElementById(id).classList.toggle('invalid', message !== '');
+    input.classList.toggle('invalid', message !== '');
     return message === '';
 }
 
